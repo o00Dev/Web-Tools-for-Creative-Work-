@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flood Spots 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Public+Sans:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: full-screen 3D city; a control panel floats top-left, a detail card bottom-right; stacks at phone width */
+:root{
+  --bg:#F1F4F3; --panel:rgba(255,255,255,.10); --ink:#13232B; --muted:#5B6B72; --rule:#D5DDDC;
+  --water:#D9E6EA; --land:#F7F8F6; --bld:#FFFFFF; --none:#9AA6A9;
+  --f1:#7DB8D2; --f2:#2E7DAA; --f3:#0C3557; --tide:#2390fe; --sel:#D2452B;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif;
+  --body:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0E1417; --panel:rgba(21,29,33,.93); --ink:#E4ECEE; --muted:#93A3A9; --rule:#2A383E;
+  --water:#0D171C; --land:#1C262B; --bld:#8C979C; --none:#56656B;
+  --f1:#4C93B4; --f2:#79C2E6; --f3:#D6F0FC; --tide:#E8AE4C; --sel:#FF7A5C; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E1417; --panel:rgba(21,29,33,.93); --ink:#E4ECEE; --muted:#93A3A9; --rule:#2A383E;
+  --water:#0D171C; --land:#1C262B; --bld:#8C979C; --none:#56656B;
+  --f1:#4C93B4; --f2:#79C2E6; --f3:#D6F0FC; --tide:#E8AE4C; --sel:#FF7A5C; color-scheme:dark}
+html,body{height:100%}
+*{box-sizing:border-box} [hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.45;overflow:hidden}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.panel{position:fixed;left:16px;top:calc(16px + env(safe-area-inset-top,0px));width:min(380px,calc(100vw - 32px));background:var(--panel);border:0px solid var(--rule);border-radius:8px;padding:14px 16px;display:grid;gap:10px;backdrop-filter:blur(6px);max-height:calc(100% - 32px);overflow:auto}
+h1{font-family:var(--display);font-weight:700;font-size:28px;line-height:1;margin:0;text-transform:uppercase;letter-spacing:.02em}
+.sub{margin:0;color:var(--muted);font-size:13px}
+.label{font-family:var(--display);font-weight:600;font-size:13px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+.label b{color:var(--ink);font-family:var(--body);letter-spacing:0;text-transform:none;font-size:14px}
+input[type=range]{width:100%;accent-color:var(--f2);margin:0}
+.ticks{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10.5px;color:var(--muted);margin-top:-2px}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.btns button{font:600 12.5px var(--body);padding:6px 10px;border-radius:999px;border:1px solid var(--rule);background:transparent;color:var(--ink);cursor:pointer}
+.btns button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+.legend{display:grid;gap:5px;font-size:12.5px;color:var(--muted)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dot{display:inline-block;border-radius:50%;flex:none}
+.status{font-family:var(--mono);font-size:11px;color:var(--muted);display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--rule);padding-top:8px}
+.hint{font-size:12px;color:var(--muted)}
+.card{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(330px,calc(100vw - 32px));background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:14px 16px;display:grid;gap:8px;backdrop-filter:blur(6px)}
+.card h2{font-family:var(--display);font-weight:700;font-size:22px;line-height:1.05;margin:0;text-transform:uppercase;text-wrap:balance}
+.card .x{position:absolute;right:10px;top:8px;border:0;background:none;color:var(--muted);font-size:20px;cursor:pointer;line-height:1}
+.pill{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid var(--tide);color:var(--tide)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;margin:0;font-size:13px}
+dt{color:var(--muted)} dd{margin:0;font-variant-numeric:tabular-nums}
+table{border-collapse:collapse;width:100%;font-size:12px}
+td{padding:4px 2px;border-top:1px solid var(--rule);font-variant-numeric:tabular-nums}
+td:first-child{font-family:var(--mono);white-space:nowrap} td.r{text-align:right;font-family:var(--mono);white-space:nowrap}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);font-size:12px;padding:5px 8px;border-radius:4px;white-space:nowrap;transform:translate(-50%,-140%)}
+.credit{position:fixed;right:16px;top:calc(12px + env(safe-area-inset-top,0px));font-size:11px;color:var(--muted);text-align:right;max-width:46vw}
+@media (max-width:640px){
+  .panel{max-height:46%;padding:12px}
+  h1{font-size:22px}
+  .card{bottom:calc(10px + env(safe-area-inset-bottom,0px));max-height:42%;overflow:auto}
+  .credit{display:none}
+}
+.mascot{position:fixed;left:16px;bottom:calc(72px + env(safe-area-inset-bottom,0px));width:120px;z-index:3;pointer-events:none;
+  transition:transform .7s cubic-bezier(.4,0,.2,1),opacity .7s}
+.mascot.away{transform:translateY(-60vh) rotate(-8deg);opacity:0}
+@media (max-width:640px){.mascot{width:80px}}
+@media (prefers-reduced-motion:reduce){.mascot{transition:opacity .3s}.mascot.away{transform:none}}
+</style>
+
+</head>
+<body>
+<div id="stage" aria-label="3D map of New York City flood sensors and buildings"></div>
+
+<section class="panel" aria-label="Map controls">
+  <div>
+    <h1>Flood Spots 3D</h1>
+    <p class="sub">Every NYC building, with FloodNet flood sensors on the street. Circles grow with how deep the water got.</p>
+  </div>
+  <div>
+    <label class="label" for="level">Heaviest hour of rain <b id="levelName"></b></label>
+    <input type="range" id="level" min="0" max="4" step="1" value="3">
+    <div class="ticks" aria-hidden="true"><span>Tide</span><span>0.1″</span><span>0.25″</span><span>0.5″</span><span>1″+</span></div>
+  </div>
+  <p class="sub" id="summary" aria-live="polite"></p>
+  <div class="btns" id="places" aria-label="Fly to"></div>
+  <div class="legend" id="legend"></div>
+  <div class="hint"></div>
+  <div class="status"><span id="bstat"></span><span id="lstat"></span></div>
+</section>
+
+<aside class="card" id="card" hidden aria-live="polite"></aside>
+<div class="tip" id="tip" hidden></div>
+<div class="credit">Building data from: NYC Building Footprints · Floods data is from: FloodNet · Rain data is from: NOAA</div>
+<img class="mascot" id="mascot" src="mascot.png" alt="Mascot">
+
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { initReports } from './report.js';
+
+const LEVELS = ['No rain (tide)', 'Light 0.1–0.25″/hr', 'Moderate 0.25–0.5″/hr', 'Heavy 0.5–1″/hr', 'Extreme 1″+/hr'];
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const $ = id => document.getElementById(id);
+
+const [sensors, boros, index] = await Promise.all(
+  ['sensors.json', 'boroughs.json', 'tiles/index.json'].map(u => fetch(u).then(r => r.json())));
+
+// ---------- scene ----------
+const stage = $('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 10, 300000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.47;
+controls.minDistance = 60;
+controls.maxDistance = 120000;
+controls.screenSpacePanning = false;
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.4);
+sun.position.set(-0.5, 1, 0.35);
+scene.add(sun);
+
+// borough land
+const landMat = new THREE.MeshLambertMaterial();
+const boxes = {};
+for (const [name, rings] of Object.entries(boros)) {
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (const r of rings) {
+    const shape = new THREE.Shape(r.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const g = new THREE.ShapeGeometry(shape); g.rotateX(-Math.PI / 2);
+    scene.add(new THREE.Mesh(g, landMat));
+    for (const [x, z] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  }
+  boxes[name] = { x0, x1, z0, z1 };
+}
+
+// ---------- buildings (loaded in 2.5 km tiles as you move) ----------
+const bldMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+const tiles = new Map();                 // key -> { tx, tz, n, state, mesh }
+for (const [tx, tz, n] of index.tiles) tiles.set(tx + '_' + tz, { tx, tz, n, state: 'idle' });
+const TILE = index.tile;
+const queue = [];
+let shownBuildings = 0;
+
+async function fetchTile(t) {
+  t.state = 'loading';
+  try {
+    // tiles are stored as base64 text so any web host serves them
+    const b64 = await (await fetch(`tiles/t_${t.tx}_${t.tz}.txt`)).text();
+    const bin = atob(b64.trim()), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    t.buf = bytes.buffer; t.state = 'queued'; queue.push(t);
+  } catch (e) { t.state = 'idle'; }
+}
+
+// binary: uint32 count, then per building: uint8 n, uint16 height(dm), int16 groundElev(ft), n × (int16 x, int16 z) in dm from tile centre
+function buildTile(t) {
+  const dv = new DataView(t.buf); let o = 0;
+  const count = dv.getUint32(o, true); o += 4;
+  const ox = (t.tx + 0.5) * TILE, oz = (t.tz + 0.5) * TILE;
+  const pos = [], nor = [], col = [], idx = [];
+  for (let b = 0; b < count; b++) {
+    const n = dv.getUint8(o); const h0 = dv.getUint16(o + 1, true) / 10; const g = dv.getInt16(o + 3, true); o += 5;
+    const pts = [];
+    for (let i = 0; i < n; i++) { pts.push([dv.getInt16(o, true) / 10, dv.getInt16(o + 2, true) / 10]); o += 4; }
+    const h = h0 > 0 ? h0 : 6;
+    const shade = g < 8 ? 150 : g < 15 ? 200 : 245;          // low ground = darker
+    // walls
+    for (let i = 0; i < n; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % n];
+      let nx = bz - az, nz = -(bx - ax); const L = Math.hypot(nx, nz) || 1; nx /= L; nz /= L;
+      const v = pos.length / 3;
+      pos.push(ax, 0, az, bx, 0, bz, bx, h, bz, ax, h, az);
+      for (let k = 0; k < 4; k++) { nor.push(nx * 127, 0, nz * 127); col.push(shade, shade, shade); }
+      idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
+    }
+    // roof
+    const v = pos.length / 3;
+    for (const [x, z] of pts) { pos.push(x, h, z); nor.push(0, 127, 0); col.push(shade, shade, shade); }
+    const tris = THREE.ShapeUtils.triangulateShape(pts.map(([x, z]) => new THREE.Vector2(x, z)), []);
+    for (const [a, b2, c] of tris) idx.push(v + a, v + b2, v + c);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(nor), 3, true));
+  geo.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(col), 3, true));
+  geo.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
+  const mesh = new THREE.Mesh(geo, bldMat);
+  mesh.material.side = THREE.DoubleSide;
+  mesh.position.set(ox, 0, oz);
+  scene.add(mesh);
+  t.mesh = mesh; t.state = 'ready'; t.buf = null;
+}
+
+function updateTiles() {
+  const d = camera.position.distanceTo(controls.target);
+  const show = d < 16000;
+  const R = Math.min(Math.max(d * 1.3, 2600), 9500);
+  const tx = controls.target.x, tz = controls.target.z;
+  shownBuildings = 0;
+  for (const t of tiles.values()) {
+    const cx = (t.tx + 0.5) * TILE, cz = (t.tz + 0.5) * TILE;
+    const dist = Math.hypot(cx - tx, cz - tz);
+    const want = show && dist < R + TILE * 0.7;
+    if (want && t.state === 'idle') fetchTile(t);
+    if (t.mesh) {
+      t.mesh.visible = want;
+      if (want) shownBuildings += t.n;
+      if (dist > R + 9000) {                     // free memory far away
+        scene.remove(t.mesh); t.mesh.geometry.dispose(); t.mesh = null; t.state = 'idle';
+      }
+    }
+  }
+  // build queued tiles nearest-first, within a small time budget per frame
+  queue.sort((a, b) => Math.hypot((a.tx + .5) * TILE - tx, (a.tz + .5) * TILE - tz) - Math.hypot((b.tx + .5) * TILE - tx, (b.tz + .5) * TILE - tz));
+  const t0 = performance.now();
+  while (queue.length && performance.now() - t0 < 14) buildTile(queue.shift());
+  //$('bstat').textContent = show ? `Buildings shown: ${shownBuildings.toLocaleString()}` : '';
+  //$('lstat').textContent = queue.length || [...tiles.values()].some(t => t.state === 'loading') ? 'loading…' : '';
+}
+
+// ---------- flood circles ----------
+const circleGeo = new THREE.CircleGeometry(1, 48); circleGeo.rotateX(-Math.PI / 2);
+const ringGeo = new THREE.RingGeometry(0.92, 1, 48); ringGeo.rotateX(-Math.PI / 2);
+const marks = sensors.map(s => {
+  const mat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.82, depthWrite: false, depthTest: false });
+  const m = new THREE.Mesh(circleGeo, mat);
+  m.position.set(s.x, 1.5, s.z); m.renderOrder = 2; m.userData = s; m.scale.setScalar(0.001);
+  const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9, depthWrite: false, depthTest: false }));
+  ring.position.set(s.x, 1.6, s.z); ring.renderOrder = 3; ring.visible = false;
+  scene.add(m, ring);
+  return { s, m, ring, r: 0, target: 0 };
+});
+
+let level = 3;
+function stat(s) {
+  if (level === 0) return s.dry > 0 ? { depth: s.d[0], odds: null, n: s.dry } : null;
+  const [n, f] = s.b[level - 1];
+  return n >= 3 && f > 0 ? { depth: s.d[level], odds: f / n, n, f } : { none: true, n, f };
+}
+function colors() {
+  return { f1: new THREE.Color(css('--f1')), f2: new THREE.Color(css('--f2')), f3: new THREE.Color(css('--f3')),
+           tide: new THREE.Color(css('--tide')), none: new THREE.Color(css('--none')), sel: new THREE.Color(css('--sel')) };
+}
+let C;
+function applyLevel() {
+  $('levelName').textContent = LEVELS[level];
+  for (const k of marks) {
+    const st = stat(k.s);
+    if (st && !st.none) {
+      k.target = 1 + Math.sqrt(st.depth);              // area grows with depth
+      if (level === 0) k.m.material.color.copy(C.tide);
+      else { const o = Math.min(st.odds * 2.5, 1); k.m.material.color.copy(o < .5 ? C.f1.clone().lerp(C.f2, o * 2) : C.f2.clone().lerp(C.f3, (o - .5) * 2)); }
+      k.m.material.opacity = 0.82;
+    } else {
+      k.target = 0.6; k.m.material.color.copy(C.none); k.m.material.opacity = 0.7;
+    }
+  }
+  const act = sensors.filter(s => { const st = stat(s); return st && !st.none; });
+  if (level === 0) {
+    $('summary').textContent = `${act.length} These spots show where flooding happens where no rain occured but flooding occured because of proximity to the coast.`;
+  } else {
+    const ok = sensors.filter(s => s.b[level - 1][0] >= 3);
+    $('summary').textContent = `In storms this strong, ${act.length} of ${ok.length} spots flooded at least once. Circle size shows the typical depth.`;
+  }
+  //legend(); 
+  if (selected) showCard(selected);
+}
+function legend() {
+  const sw = (c, s) => `<span class="dot" style="width:${s}px;height:${s}px;background:${c}"></span>`;
+  const sizes = `${sw('var(--muted)', 8)}${sw('var(--muted)', 13)}${sw('var(--muted)', 19)} 2″ · 8″ · 24″ deep`;
+  $('legend').innerHTML = (level === 0
+    ? `<div class="row">${sw('var(--tide)', 12)} Floods with no rain (mostly high tide)</div>`
+    : `<div class="row">${sw('var(--f1)', 12)} rarely ${sw('var(--f2)', 12)} sometimes ${sw('var(--f3)', 12)} often floods</div>`) +
+    `<div class="row">${sizes}</div><div class="row">${sw('var(--none)', 8)} 
+      </div><div class="row"></div>`;
+}
+
+// ---------- detail card ----------
+let selected = null;
+function showCard(s) {
+  selected = s;
+  $('card').innerHTML = `<button class="x" id="cx" aria-label="Close">×</button>
+    <h2>${esc(s.name)}</h2>
+    <dl><dt>Floods recorded</dt><dd>${s.n}</dd>
+    <dt>Deepest</dt><dd>${s.n ? `${s.maxd}″ on ${s.worst}` : '–'}</dd></dl>`;
+  $('card').hidden = false;
+  $('cx').onclick = () => { selected = null; $('card').hidden = true; for (const k of marks) k.ring.visible = false; };
+  for (const k of marks) k.ring.visible = k.s === s;
+}
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ---------- picking ----------
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+let downAt = null;
+function pick(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hits = ray.intersectObjects(marks.map(k => k.m));
+  hits.sort((a, b) => a.object.scale.x - b.object.scale.x);   // smallest circle on top wins
+  return hits[0]?.object.userData;
+}
+renderer.domElement.addEventListener('pointerdown', e => downAt = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;
+  const s = pick(e); if (s) showCard(s);
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (e.buttons) { $('tip').hidden = true; return; }
+  const s = pick(e);
+  renderer.domElement.style.cursor = s ? 'pointer' : '';
+  if (!s) { $('tip').hidden = true; return; }
+  const st = stat(s);
+  $('tip').textContent = `${s.name} · ` + (!st ? 'no dry-weather floods' : st.none ? (st.n ? `0 of ${st.n} storms` : 'no storms this strong')
+    : level === 0 ? `${s.dry} floods, typically ${st.depth}″` : `${st.f} of ${st.n} storms, typically ${st.depth}″ deep`);
+  $('tip').style.left = e.clientX + 'px'; $('tip').style.top = e.clientY + 'px'; $('tip').hidden = false;
+});
+
+// ---------- camera flights ----------
+let fly = null;
+function goTo(name) {
+  let cx = 1500, cz = 2000, span = 38000;
+  if (name && boxes[name]) { const b = boxes[name]; cx = (b.x0 + b.x1) / 2; cz = (b.z0 + b.z1) / 2; span = Math.max(b.x1 - b.x0, b.z1 - b.z0); }
+  if (name === 'Rockaways') { cx = 11500; cz = 12600; span = 9000; }
+  if (name === 'Hamilton Beach') { cx = 10000; cz = 5150; span = 2200; }
+  const dist = span * 1.05;
+  fly = { t: 0, p0: camera.position.clone(), t0: controls.target.clone(),
+          p1: new THREE.Vector3(cx + dist * 0.15, dist * 0.62, cz + dist * 0.75), t1: new THREE.Vector3(cx, 0, cz) };
+}
+for (const name of ['All NYC', 'Manhattan', 'Brooklyn', 'Queens', 'Bronx', 'Staten Island', 'Rockaways', 'Hamilton Beach']) {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = name; b.id = 'go-' + name.replace(/\s/g, '');
+  b.onclick = () => { goTo(name === 'All NYC' ? null : name); mascotAway(); }; $('places').append(b);
+}
+
+// ---------- theme ----------
+function theme() {
+  C = colors();
+  scene.background = new THREE.Color(css('--water'));
+  landMat.color.set(css('--land'));
+  bldMat.color.set(css('--bld'));
+  for (const k of marks) k.ring.material.color.copy(C.sel);
+  applyLevel();
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
+new MutationObserver(theme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+// ---------- loop ----------
+$('level').addEventListener('input', e => { level = +e.target.value; applyLevel(); });
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+camera.position.set(4000, 30000, 36000); controls.target.set(1500, 0, 2000);
+resize(); theme();
+ initReports({ THREE, scene, camera, renderer, controls });
+
+// mascot rises out of the way, then comes back after the camera lands
+let mascotTimer;
+function mascotAway() {
+  $('mascot').classList.add('away');
+  clearTimeout(mascotTimer);
+  mascotTimer = setTimeout(() => $('mascot').classList.remove('away'), 3000);
+}
+
+const ease = t => 1 - Math.pow(1 - t, 3);
+renderer.setAnimationLoop(() => {
+  if (fly) {
+    fly.t = Math.min(fly.t + 0.018, 1); const e = ease(fly.t);
+    camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0, fly.t1, e);
+    if (fly.t >= 1) fly = null;
+  }
+  controls.update();
+  const d = camera.position.distanceTo(controls.target);
+  const k = d * 0.0055;                                  // circles keep a steady size on screen
+  for (const m of marks) {
+    m.r += (m.target - m.r) * 0.12;
+    m.m.scale.setScalar(Math.max(m.r * k, 0.01));
+    m.ring.scale.setScalar(Math.max(m.r * k * 1.25, k * 1.6));
+  }
+  updateTiles();
+  renderer.render(scene, camera);
+});
+</script>
+
+</body>
+</html>

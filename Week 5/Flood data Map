@@ -1,0 +1,151 @@
+"""
+Flood Spots by Rainfall: data pipeline.
+
+Builds data.js (sensor locations + per-sensor flood odds by rain level) from:
+  1. FloodNet street flooding events (NYC Open Data, JSON export)
+  2. FloodNet sensor deployment metadata (NYC Open Data, CSV export)
+  3. NOAA Local Climatological Data (LCD v2) CSVs for Central Park, LaGuardia, JFK, Newark
+  4. NYC borough boundaries GeoJSON
+
+Usage:
+  pip install pandas numpy shapely
+  python build_data.py --events floods.json --sensors sensors.csv \
+      --lcd "lcd/*.csv" --boroughs boroughs.geojson --out data.js
+
+Notes:
+  - FloodNet timestamps are UTC. LCD timestamps are local standard time (UTC-5, no DST).
+  - LCD v2 hourly precipitation is in millimeters; "T" (trace) is treated as 0.
+  - Only FM-15 (routine hourly) reports are used, to avoid double-counting specials.
+"""
+import argparse, glob, json, math
+import numpy as np, pandas as pd
+from shapely.geometry import shape
+
+IN = 25.4  # mm per inch
+BINS = [(0.1, 0.25), (0.25, 0.5), (0.5, 1.0), (1.0, 99)]  # peak hourly rain, inches
+SHORT = {'USW00094728': 'Central Park', 'USW00014732': 'LaGuardia',
+         'USW00094789': 'JFK', 'USW00014734': 'Newark'}
+EXCLUDE_DATES = ['2026-03-12']  # suspected sensor glitch: 125 shallow, synchronized readings
+
+ap = argparse.ArgumentParser()
+ap.add_argument('--events', required=True)
+ap.add_argument('--sensors', required=True)
+ap.add_argument('--lcd', required=True, help='glob for LCD CSV files')
+ap.add_argument('--boroughs', required=True)
+ap.add_argument('--out', default='data.js')
+ap.add_argument('--end', default=None, help='last date of flood data (default: latest event)')
+a = ap.parse_args()
+
+# ---------- 1. Flood events ----------
+ev = json.load(open(a.events))
+if isinstance(ev, dict): ev = ev.get('value', ev)
+df = pd.DataFrame(ev)
+for c in ['max_depth_inches', 'onset_time_mins', 'drain_time_mins', 'duration_mins']:
+    df[c] = df[c].astype(float)
+df['start'] = pd.to_datetime(df.flood_start_time)          # UTC
+df = df[~df.start.dt.date.astype(str).isin(EXCLUDE_DATES)]
+df['local'] = df.start.dt.tz_localize('UTC').dt.tz_convert('America/New_York')
+end = pd.Timestamp(a.end) if a.end else df.start.max().ceil('h')
+
+# ---------- 2. Hourly rain per station ----------
+frames = []
+for f in sorted(glob.glob(a.lcd)):
+    frames.append(pd.read_csv(f, usecols=['STATION', 'DATE', 'LATITUDE', 'LONGITUDE',
+                                          'REPORT_TYPE', 'HourlyPrecipitation'],
+                              dtype=str, low_memory=False))
+w = pd.concat(frames)
+w = w[w.REPORT_TYPE.str.strip() == 'FM-15'].copy()
+w['p'] = pd.to_numeric(w.HourlyPrecipitation.str.replace('s', '').str.strip().replace('T', '0'),
+                       errors='coerce')
+w['utc'] = (pd.to_datetime(w.DATE) + pd.Timedelta(hours=5)).dt.floor('h')  # LST -> UTC
+coords = w.groupby('STATION')[['LATITUDE', 'LONGITUDE']].first().astype(float)
+
+idx = pd.date_range(df.start.min().floor('D') - pd.Timedelta(days=2), end, freq='h')
+rain_by_station = {}
+for s, g in w.groupby('STATION'):
+    ser = g.groupby('utc').p.sum(min_count=1).reindex(idx)
+    months = g.groupby(g.utc.dt.to_period('M')).size()
+    avail = pd.Series(idx.to_period('M').isin(months[months > 300].index), index=idx)
+    rain_by_station[s] = ser.fillna(0).where(avail)   # NaN = station had no data that month
+
+def km(la1, lo1, la2, lo2):
+    la1, lo1, la2, lo2 = map(math.radians, [la1, lo1, la2, lo2])
+    return 6371 * 2 * math.asin(math.sqrt(math.sin((la2 - la1) / 2) ** 2 +
+           math.cos(la1) * math.cos(la2) * math.sin((lo2 - lo1) / 2) ** 2))
+
+# ---------- 3. Map projection ----------
+minlon, maxlon, minlat, maxlat = -74.26, -73.69, 40.49, 40.92
+k = math.cos(math.radians(40.70)); W = 1000; sc = W / ((maxlon - minlon) * k)
+H = round((maxlat - minlat) * sc)
+def proj(lon, lat): return ((lon - minlon) * k * sc, (maxlat - lat) * sc)
+
+# ---------- 4. Per-sensor stats ----------
+meta = pd.read_csv(a.sensors)
+sensors = []
+for _, r in meta.iterrows():
+    sid, lat, lon = r['Sensor ID'], r.Latitude, r.Longitude
+    if pd.isna(lat): continue
+    order = sorted(rain_by_station, key=lambda s: km(lat, lon, *coords.loc[s]))
+    rain = pd.Series(np.nan, index=idx)
+    for s in order: rain = rain.fillna(rain_by_station[s])   # nearest gauge, fall back to next
+    inst = max(pd.to_datetime(r['Date Installed']), idx[0])
+    rem = pd.to_datetime(r['Date Removed']) if pd.notna(r['Date Removed']) else end
+    rr = rain.loc[inst:rem]
+
+    # rain events: wet hours (>= 0.01 in) separated by 6+ dry hours
+    events, cur, last = [], None, None
+    for t in rr[rr >= 0.254].index:
+        if cur is None or t - last > pd.Timedelta(hours=6):
+            if cur is not None: events.append((cur, last))
+            cur = t
+        last = t
+    if cur is not None: events.append((cur, last))
+
+    f = df[df.sensor_id == sid]
+    fs = f.start.dt.floor('h').values
+    counts = [[0, 0] for _ in BINS]
+    for s0, s1 in events:
+        peak = rr.loc[s0:s1].max() / IN
+        hit = ((fs >= np.datetime64(s0 - pd.Timedelta(hours=1))) &
+               (fs <= np.datetime64(s1 + pd.Timedelta(hours=3)))).any()
+        for i, (lo, hi) in enumerate(BINS):
+            if lo <= peak < hi: counts[i][0] += 1; counts[i][1] += int(hit)
+
+    # "no rain" floods: < 0.02 in during the 24 h before onset
+    dry = sum(rain.loc[t - pd.Timedelta(hours=23):t + pd.Timedelta(hours=1)].sum() < 0.5
+              for t in f.start.dt.floor('h'))
+    x, y = proj(lon, lat)
+    worst = f.sort_values('max_depth_inches').iloc[-1] if len(f) else None
+    sensors.append(dict(
+        id=sid, name=r['Sensor Name'], street=r['Street Name'], boro=r.Borough,
+        lat=round(lat, 5), lon=round(lon, 5), x=round(x, 1), y=round(y, 1),
+        tidal=r['Tidally Influenced'] == 'Yes', installed=str(inst.date()),
+        removed=str(pd.to_datetime(r['Date Removed']).date()) if pd.notna(r['Date Removed']) else None,
+        station=SHORT.get(order[0], order[0]), yrs=round(max((rem - inst).days / 365.25, 0.05), 2),
+        n=int(len(f)), dry=int(dry), b=counts,
+        maxd=round(float(worst.max_depth_inches), 1) if worst is not None else 0,
+        hrs=round(float(f.duration_mins.sum() / 60), 1),
+        worst=worst.local.strftime('%b %-d, %Y') if worst is not None else None))
+
+# ---------- 5. Borough outlines ----------
+geo = json.load(open(a.boroughs))
+boros = {}
+for feat in geo['features']:
+    g = shape(feat['geometry']).simplify(0.0004, preserve_topology=True)
+    parts = g.geoms if g.geom_type == 'MultiPolygon' else [g]
+    d = ''
+    for p in parts:
+        if p.area < 2e-6: continue
+        pts = [proj(x, y) for x, y in p.exterior.coords]
+        d += 'M' + 'L'.join(f'{x:.1f},{y:.1f}' for x, y in pts) + 'Z'
+    boros[feat['properties']['BoroName']] = d
+
+gauges = []
+for s in ['USW00094728', 'USW00014732', 'USW00094789']:
+    if s in coords.index:
+        x, y = proj(coords.loc[s, 'LONGITUDE'], coords.loc[s, 'LATITUDE'])
+        gauges.append(dict(name=SHORT[s], x=round(x, 1), y=round(y, 1)))
+
+data = dict(W=W, H=H, boros=boros, sensors=sensors, gauges=gauges)
+open(a.out, 'w').write('const DATA=' + json.dumps(data, separators=(',', ':')) + ';')
+print(f'Wrote {a.out}: {len(sensors)} sensors, {sum(s["n"] for s in sensors)} floods')
