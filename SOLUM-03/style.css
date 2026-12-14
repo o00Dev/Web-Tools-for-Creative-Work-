@@ -1,0 +1,323 @@
+
+/* =====================================
+   GLOBAL
+===================================== */
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #191919;
+    font-family: Arial, sans-serif;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+button {
+    font-family: inherit;
+}
+
+/* =====================================
+   APPLICATION
+===================================== */
+
+#app {
+    width: 98vw;
+    height: 96vh;
+    background: #ffffff;
+    border-radius: 24px;
+    overflow: hidden;
+    display: flex;
+}
+
+/* =====================================
+   BLACK NAVIGATION RAIL
+===================================== */
+
+#sidebar {
+    width: 72px;
+    flex-shrink: 0;
+    background: #111111;
+    display: flex;
+    flex-direction: column;
+}
+
+.logo {
+    height: 80px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.logo img {
+    width: 46px;
+    height: auto;
+    object-fit: contain;
+}
+
+.nav-btn {
+    flex: 1;
+    min-height: 35px;
+    background: transparent;
+    border: none;
+    color: #ffffff;
+    font-size: 11px;
+    cursor: pointer;
+    transition: background 0.2s,
+                color 0.2s;
+}
+
+.nav-btn.active {
+    background: #ffffff;
+    color: #111111;
+}
+
+.nav-btn:hover {
+    opacity: 0.7;
+}
+
+.user-profile {
+    height: 80px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.user-profile img {
+    width: 28px;
+    height: auto;
+}
+
+/* =====================================
+   THUMBNAIL PANEL
+===================================== */
+
+#thumbnail-panel {
+    width: 86px;
+    flex-shrink: 0;
+    background: #ffffff;
+    border-right: 1px solid #222222;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+#thumbnail-panel.hidden {
+    display: none;
+}
+
+.scroll-arrow {
+    width: 100%;
+    height: 34px;
+    flex-shrink: 0;
+    background: #ffffff;
+    color: #111111;
+    border: none;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.scroll-arrow:hover {
+    background: #eeeeee;
+}
+
+.scroll-arrow:disabled {
+    opacity: 0.25;
+    cursor: default;
+}
+
+#thumbnail-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 6px;
+}
+
+#thumbnail-list::-webkit-scrollbar {
+    display: none;
+}
+
+.thumbnail {
+    width: 100%;
+    height: 80px;
+    flex-shrink: 0;
+    background: #ffffff;
+    border: 1px solid transparent;
+    border-radius: 3px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    overflow: hidden;
+    transition: background 0.2s;
+}
+
+.thumbnail:hover {
+    background: #eeeeee;
+}
+
+.thumbnail.active {
+    background: #e8e8e8;
+    border-color: #aaaaaa;
+}
+
+.thumbnail img {
+    width: 100%;
+    height: 60px;
+    object-fit: contain;
+    pointer-events: none;
+}
+
+.thumbnail span {
+    font-size: 9px;
+    color: #666666;
+}
+
+.thumbnail:disabled {
+    cursor: wait;
+    opacity: 0.5;
+}
+
+/* =====================================
+   MAIN WORKSPACE
+===================================== */
+
+#workspace {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+
+/* =====================================
+   TOP TOOLBAR
+===================================== */
+
+header {
+    height: 70px;
+    flex-shrink: 0;
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.toolbar {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+}
+
+.toolbar button {
+    width: 42px;
+    height: 52px;
+    background: transparent;
+    color: #111111;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+}
+
+.toolbar button img,
+#export-btn svg {
+    width: 30px;
+    height: 30px;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+.toolbar button span {
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 14px;
+    color: #111111;
+}
+
+.toolbar button:hover {
+    opacity: 0.5;
+}
+
+/* =====================================
+   THREE.JS VIEWPORT
+===================================== */
+
+#viewport {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    overflow: hidden;
+}
+
+#viewport canvas {
+    display: block;
+}
+
+#loading-message {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: #777777;
+    font-size: 12px;
+    text-align: center;
+    z-index: 2;
+    pointer-events: none;
+}
+
+#loading-message.hidden {
+    display: none;
+}
+
+/* =====================================
+   BOTTOM CONTROLS
+===================================== */
+
+footer {
+    height: 70px;
+    flex-shrink: 0;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.rotation-hint {
+    color: #888888;
+    font-size: 11px;
+}
+
+#done-btn {
+    position: absolute;
+    right: 20px;
+    bottom: 16px;
+    width: 105px;
+    height: 38px;
+    background: #111111;
+    color: #ffffff;
+    border: none;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+#done-btn:hover {
+    opacity: 0.7;
+}

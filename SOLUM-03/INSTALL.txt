@@ -1,0 +1,1 @@
+Replace SOLUM_03/main.js with main.js. Append the contents of controls.css to the bottom of your existing style.css (do not replace it). Leave index.html, assets and models unchanged. Save and refresh with Ctrl+F5.

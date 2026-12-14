@@ -1,0 +1,164 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SOLUM | Configurator</title>
+
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="controls.css">
+
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+            "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+        }
+    }
+    </script>
+</head>
+
+<body>
+
+    <div id="app">
+
+        <!-- BLACK NAVIGATION RAIL -->
+
+        <aside id="sidebar">
+
+            <div class="logo">
+                <img src="assets/S.svg" alt="SOLUM">
+            </div>
+
+           
+<button class="nav-btn active" data-section="shape">
+    Shape
+</button>
+
+<button class="nav-btn" data-section="base">
+    Base
+</button>
+
+<button class="nav-btn" data-section="feel">
+    Feel
+</button>
+
+<button class="nav-btn" data-section="bottom">
+    Grip
+</button>
+
+<button class="nav-btn" data-section="graphic">
+    Finish
+</button>
+
+
+            <div class="user-profile">
+                <img src="assets/user.svg" alt="User">
+            </div>
+
+        </aside>
+
+        <!-- THUMBNAIL SELECTION RAIL -->
+
+        <aside id="thumbnail-panel">
+
+            <button id="scroll-up"
+                    class="scroll-arrow"
+                    aria-label="Scroll up">
+                ▲
+            </button>
+
+            <div id="thumbnail-list"></div>
+
+            <button id="scroll-down"
+                    class="scroll-arrow"
+                    aria-label="Scroll down">
+                ▼
+            </button>
+
+        </aside>
+
+        <!-- MAIN WORKSPACE -->
+
+        <main id="workspace">
+
+            <header>
+
+                <div class="toolbar">
+
+                    <button id="save-btn" title="Save">
+                        <img src="assets/Save.svg" alt="">
+                        <span>Save</span>
+                    </button>
+
+                    <button id="reset-btn" title="Reset">
+                        <img src="assets/Reset.svg" alt="">
+                        <span>Reset</span>
+                    </button>
+
+                    <button id="cancel-btn" title="Cancel">
+                        <img src="assets/Cancel.svg" alt="">
+                        <span>Cancel</span>
+                    </button>
+
+                    <button id="redo-btn" title="Redo">
+                        <img src="assets/Redo.svg" alt="">
+                        <span>Redo</span>
+                    </button>
+
+                    <button id="export-btn" title="Export">
+
+                        <svg viewBox="0 0 24 24"
+                             fill="none"
+                             stroke="currentColor"
+                             stroke-width="1.8"
+                             stroke-linecap="round"
+                             stroke-linejoin="round">
+
+                            <path d="M13 21H4V3H14L20 9V12"/>
+                            <path d="M14 3V9H20"/>
+                            <path d="M11 16H23"/>
+                            <path d="M19 12L23 16L19 20"/>
+
+                        </svg>
+
+                        <span>Export</span>
+
+                    </button>
+
+                </div>
+
+            </header>
+
+            <!-- MAIN 3D VIEWPORT -->
+
+            <div id="viewport">
+
+                <div id="loading-message">
+                    Loading SOLUM models...
+                </div>
+
+            </div>
+
+            <footer>
+
+                <div class="rotation-hint">
+                    Drag to rotate · Scroll to zoom
+                </div>
+
+                <button id="done-btn">Done</button>
+
+            </footer>
+
+        </main>
+
+    </div>
+
+    <script type="module" src="main.js"></script>
+
+</body>
+
+</html>

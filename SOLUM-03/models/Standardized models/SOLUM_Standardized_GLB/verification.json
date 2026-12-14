@@ -1,0 +1,66 @@
+[
+  {
+    "file": "Upper_05.glb",
+    "design": "Contour High",
+    "vertices": 50690,
+    "triangles": 101376,
+    "watertight": true,
+    "shared_seam_triangles": 384
+  },
+  {
+    "file": "Sole_05.glb",
+    "design": "Contour High",
+    "vertices": 16898,
+    "triangles": 33792,
+    "watertight": true,
+    "shared_seam_triangles": 384
+  },
+  {
+    "file": "Upper_06.glb",
+    "design": "Gore High",
+    "vertices": 50690,
+    "triangles": 101376,
+    "watertight": true,
+    "shared_seam_triangles": 384
+  },
+  {
+    "file": "Sole_06.glb",
+    "design": "Gore High",
+    "vertices": 16898,
+    "triangles": 33792,
+    "watertight": true,
+    "shared_seam_triangles": 384
+  },
+  {
+    "file": "Upper_07.glb",
+    "design": "Band High",
+    "vertices": 50690,
+    "triangles": 101376,
+    "watertight": true,
+    "shared_seam_triangles": 384
+  },
+  {
+    "file": "Sole_07.glb",
+    "design": "Band High",
+    "vertices": 16898,
+    "triangles": 33792,
+    "watertight": true,
+    "shared_seam_triangles": 384
+  },
+  {
+    "file": "Upper_08.glb",
+    "design": "Grid Low",
+    "vertices": 50690,
+    "triangles": 101376,
+    "watertight": true,
+    "shared_seam_triangles": 384
+  },
+  {
+    "file": "Sole_08.glb",
+    "design": "Grid Low",
+    "vertices": 16898,
+    "triangles": 33792,
+    "watertight": true,
+    "shared_seam_triangles": 384
+  }
+]
